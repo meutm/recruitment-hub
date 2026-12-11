@@ -143,7 +143,11 @@ function handleApplication_(payload) {
 
     if (SETTINGS.SEND_EMAILS) {
       sendCandidateEmail_(fields.email, fields.full_name, applicationId);
-      sendTeamAlert_(fields, applicationId, candidateFolder.getUrl());
+      sendTeamAlert_(fields, applicationId, candidateFolder.getUrl(), {
+        cv_url: cvUrl,
+        photo_url: photoUrl,
+        video_url: videoUrl
+      });
     }
 
     return { ok: true, application_id: applicationId, folder_url: candidateFolder.getUrl() };
@@ -244,24 +248,35 @@ function sendCandidateEmail_(email, name, applicationId) {
   MailApp.sendEmail({ to: email, subject: subject, body: plain, htmlBody: html });
 }
 
-function sendTeamAlert_(fields, applicationId, folderUrl) {
+function sendTeamAlert_(fields, applicationId, folderUrl, links) {
   if (!SETTINGS.TEAM_EMAIL) return;
 
   var subject = "New MEU TM 2027 application - " + applicationId;
-  var body = [
+  var lines = [
     "New application received.",
     "",
     "Application ID: " + applicationId,
-    "Name: " + (fields.full_name || ""),
-    "Email: " + (fields.email || ""),
-    "Track: " + (fields.application_track || ""),
-    "Primary role: " + (fields.preferred_role || ""),
-    "Secondary role: " + (fields.secondary_role || "Not applicable"),
-    "Country: " + (fields.country_residence || ""),
     "Folder: " + folderUrl
-  ].join("\n");
+  ];
+  if (links) {
+    if (links.cv_url) lines.push("CV: " + links.cv_url);
+    if (links.photo_url) lines.push("Photo: " + links.photo_url);
+    if (links.video_url) lines.push("Video: " + links.video_url);
+  }
+  lines.push("", "--- Full application ---", "");
 
-  MailApp.sendEmail(SETTINGS.TEAM_EMAIL, subject, body);
+  // Send every submitted form field in Sheet column order (files stay in Drive, linked above).
+  var SKIP = { application_id: true, timestamp: true, status: true, source: true, user_agent: true, client_submitted_at: true };
+  APPLICATION_HEADERS.forEach(function (header) {
+    if (SKIP[header]) return;
+    if (header.indexOf("_url") !== -1) return;
+    var value = fields[header];
+    if (value === undefined || value === null || value === "") return;
+    if (Array.isArray(value)) value = value.join(", ");
+    lines.push(header.replace(/_/g, " ") + ": " + value, "");
+  });
+
+  MailApp.sendEmail(SETTINGS.TEAM_EMAIL, subject, lines.join("\n"));
 }
 
 function ensureSheet_(ss, name, headers) {
