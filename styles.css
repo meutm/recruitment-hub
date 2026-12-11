@@ -1,21 +1,21 @@
 :root {
   --navy: #001040;
   --navy-2: #00082a;
-  --blue: #1747d6;
-  --blue-2: #0a2a8a;
+  --blue: #003399;
+  --blue-2: #0041c2;
   --gold: #ffcc00;
-  --ink: #1d1d1f;
-  --muted: #6e6e73;
-  --line: #e5e5ea;
+  --ink: #071026;
+  --muted: #5d667d;
+  --line: rgba(0, 51, 153, 0.13);
   --paper: #ffffff;
-  --off: #f5f5f7;
-  --soft-blue: #eef1fe;
+  --off: #f4f6fb;
+  --soft-blue: #eaf0ff;
   --danger: #b42318;
   --success: #087443;
-  --shadow: 0 24px 60px rgba(29, 29, 31, 0.08);
-  --radius: 18px;
-  --display: "Instrument Serif", Georgia, serif;
-  --body: "Geist", -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", sans-serif;
+  --shadow: 0 28px 80px rgba(0, 35, 112, 0.12);
+  --radius: 6px;
+  --display: "Cormorant Garamond", Georgia, serif;
+  --body: "DM Sans", Arial, sans-serif;
 }
 
 * {
@@ -1776,56 +1776,3 @@ a {
     border-bottom: 0;
   }
 }
-
-
-/* === v4 design language (frontend only) === */
-.site-header {
-  background: rgba(251, 251, 253, 0.82);
-  border-bottom: 1px solid var(--line);
-  color: var(--ink);
-}
-.site-header .brand strong { color: var(--ink); }
-.site-header .brand small { color: var(--muted); }
-.desktop-nav a { color: var(--ink2, #424245); }
-.hero {
-  background: linear-gradient(180deg, #fbfbfd 0%, #f5f5f7 100%);
-  color: var(--ink);
-}
-.hero::before, .hero::after { opacity: 0.5; }
-.hero h1, .hero h2 { color: var(--ink); }
-.hero-lede { color: var(--ink2, #424245); }
-.eyebrow { color: var(--blue); }
-.hero-metrics div { border-color: var(--line); }
-.hero-metrics dt { color: var(--ink); }
-.hero-metrics dd { color: var(--muted); }
-.btn { border-radius: 999px; font-family: var(--body); letter-spacing: 0.02em; }
-.btn-primary { background: var(--blue); border-color: var(--blue); color: #fff; }
-.btn-primary:hover { background: var(--blue-2); border-color: var(--blue-2); }
-.btn-outline { border-color: var(--line); color: var(--ink); background: #fff; }
-.btn-outline:hover { border-color: var(--blue); color: var(--blue); }
-.track-panel, .archive-window, .progress-card, .stepper-panel, .application-tool, .review-box, .upload-box, .route-card {
-  border-radius: 24px;
-  border-color: var(--line);
-  box-shadow: var(--shadow);
-}
-.track-panel.dark { background: var(--blue-2); border-color: var(--blue-2); }
-.field input, .field select, .field textarea, .upload-box {
-  border-radius: 14px;
-  border-color: var(--line);
-}
-.field input:focus, .field select:focus, .field textarea:focus {
-  border-color: var(--blue);
-  box-shadow: 0 0 0 4px rgba(23, 71, 214, 0.12);
-  outline: none;
-}
-.section-heading h2, .fomo-copy h2, .data-inner h2 { color: var(--ink); }
-.fomo-section, .data-section { background: var(--off); }
-.archive-section { background: #fff; }
-.header-cta { background: var(--blue); color: #fff; border-radius: 999px; }
-
-/* contrast fixes for light v4 hero */
-.hero .btn-outline { color: var(--ink); background: #fff; border-color: var(--line); }
-.archive-window { background: var(--navy); border-color: var(--navy); }
-.archive-window-body p { color: rgba(255,255,255,0.82); }
-.archive-window-body .console-kicker { color: var(--gold); }
-.window-bar { background: rgba(255,255,255,0.08); }

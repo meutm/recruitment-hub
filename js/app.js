@@ -1,8 +1,13 @@
 (function () {
   "use strict";
 
+  const draftStorage = {
+    getItem(key) { try { return window.localStorage.getItem(key); } catch { return null; } },
+    setItem(key, value) { try { window.localStorage.setItem(key, value); } catch {} },
+    removeItem(key) { try { window.localStorage.removeItem(key); } catch {} }
+  };
+  const DRAFT_KEY = "meu_tm_2027_draft_v1";
   const CONFIG = window.MEU_RECRUITMENT_CONFIG || {};
-  const DRAFT_KEY = "meu_tm_2027_recruitment_draft_v2";
   const MAX = 1024 * 1024;
 
   const countries = [
@@ -51,6 +56,7 @@
   };
 
   const state = {
+    lang: "en",
     step: 0,
     files: {}
   };
@@ -71,7 +77,6 @@
     updateUI();
     updateCompletion();
     updateScrollProgress();
-    if (window.lucide) window.lucide.createIcons();
   }
 
   function populateCountries() {
@@ -85,6 +90,7 @@
 
     document.querySelectorAll("[data-track-jump]").forEach((button) => {
       button.addEventListener("click", (event) => {
+        event.preventDefault();
         const track = event.currentTarget.dataset.trackJump;
         selectTrack(track);
         goToStep(1);
@@ -98,6 +104,11 @@
     });
 
     form.addEventListener("change", (event) => {
+      if (event.target.name === "languages" && form.querySelector('[name="languages"]:checked')) {
+        document.getElementById("languageError").hidden = true;
+        document.getElementById("languageChoices").classList.remove("invalid");
+        if (message.textContent === "Select at least one language to continue.") setMessage("");
+      }
       if (event.target.name === "application_track") updateTrackFields();
       if (event.target.matches("[type='file']")) handleFileInput(event.target);
       saveDraft();
@@ -113,11 +124,13 @@
 
     document.getElementById("clearDraftBtn").addEventListener("click", clearDraft);
     document.getElementById("closeSuccessBtn").addEventListener("click", () => {
-      document.getElementById("successModal").hidden = true;
+      document.getElementById("successModal").close();
     });
 
     stepLinks.forEach((item) => {
-      item.querySelector("button").addEventListener("click", () => {
+      const button = item.querySelector("button");
+      button.setAttribute("aria-label", `Step ${Number(item.dataset.stepLink) + 1}: ${button.querySelector(".stepper-label").textContent}`);
+      button.addEventListener("click", () => {
         const target = Number(item.dataset.stepLink);
         if (target <= state.step || validateStep(state.step)) goToStep(target);
       });
@@ -163,7 +176,8 @@
     state.step = Math.max(0, Math.min(steps.length - 1, nextStep));
     updateUI();
     if (state.step === 5) updateReview();
-    document.getElementById("application").scrollIntoView({ behavior: "smooth", block: "start" });
+    document.getElementById("stepTitle").focus({preventScroll: true});
+    form.scrollIntoView({block: "start"});
   }
 
   function updateUI() {
@@ -171,9 +185,12 @@
     stepLinks.forEach((item, index) => {
       item.classList.toggle("active", index === state.step);
       item.classList.toggle("complete", index < state.step);
+      const button = item.querySelector("button");
+      if (index === state.step) button.setAttribute("aria-current", "step");
+      else button.removeAttribute("aria-current");
     });
     const current = steps[state.step];
-    document.getElementById("stepCounter").textContent = `Step ${state.step + 1} of ${steps.length}`;
+    document.getElementById("stepCounter").textContent = state.lang === "ro" ? `Pasul ${state.step + 1} din ${steps.length}` : `Step ${state.step + 1} of ${steps.length}`;
     document.getElementById("stepTitle").textContent = current.dataset.title;
     prevBtn.style.visibility = state.step === 0 ? "hidden" : "visible";
     nextBtn.style.display = state.step === steps.length - 1 ? "none" : "inline-flex";
@@ -196,7 +213,7 @@
 
     data.languages = Array.from(form.querySelectorAll('input[name="languages"]:checked')).map((input) => input.value);
     data.full_name = [data.first_name, data.last_name].filter(Boolean).join(" ").trim();
-    data.preferred_role = data.application_track === "Content" ? data.content_role : data.participant_primary_role;
+    data.preferred_role = data.application_track === "Interest Representatives" ? data.content_role : data.participant_primary_role;
     data.secondary_role = data.application_track === "Participants" ? data.participant_secondary_role : "";
     return data;
   }
@@ -247,6 +264,7 @@
     if (stepIndex === 3 && (!fields.languages || fields.languages.length === 0)) {
       missing.push("languages");
       document.getElementById("languageChoices").classList.add("invalid");
+      document.getElementById("languageError").hidden = false;
     }
 
     if (stepIndex === 4) {
@@ -259,7 +277,11 @@
     }
 
     if (missing.length) {
-      setMessage("Please complete the highlighted fields before continuing. Essays marked with a minimum must meet the word count.", "error");
+      setMessage(missing.length === 1 && missing[0] === "languages"
+        ? "Select at least one language to continue."
+        : "Please check the highlighted fields before continuing. Essays marked with a minimum must meet the word count.", "error");
+      const firstInvalid = steps[stepIndex].querySelector(".invalid input, .invalid select, .invalid textarea");
+      if (stepIndex === state.step && firstInvalid) firstInvalid.focus();
       return false;
     }
 
@@ -272,6 +294,7 @@
   }
 
   function clearInvalid() {
+    document.getElementById("languageError").hidden = true;
     document.querySelectorAll(".invalid").forEach((node) => node.classList.remove("invalid"));
   }
 
@@ -360,11 +383,11 @@
   }
 
   function saveDraft() {
-    localStorage.setItem(DRAFT_KEY, JSON.stringify(getFields()));
+    draftStorage.setItem(DRAFT_KEY, JSON.stringify(getFields()));
   }
 
   function loadDraft() {
-    const raw = localStorage.getItem(DRAFT_KEY);
+    const raw = draftStorage.getItem(DRAFT_KEY);
     if (!raw) return;
     try {
       const fields = JSON.parse(raw);
@@ -388,12 +411,12 @@
         }
       });
     } catch (error) {
-      localStorage.removeItem(DRAFT_KEY);
+      draftStorage.removeItem(DRAFT_KEY);
     }
   }
 
   function clearDraft() {
-    localStorage.removeItem(DRAFT_KEY);
+    draftStorage.removeItem(DRAFT_KEY);
     form.reset();
     state.files = {};
     Object.values(fileRules).forEach((rule) => {
@@ -407,23 +430,33 @@
 
   async function handleSubmit(event) {
     event.preventDefault();
+    if (state.step !== steps.length - 1) return;
 
     for (let index = 0; index < steps.length; index += 1) {
       if (!validateStep(index)) {
+        const feedback = message.textContent;
         goToStep(index);
+        setMessage(feedback, "error");
         return;
       }
     }
 
+    const missingFiles = ["cv", "photo", "video"].filter((key) => !state.files[key]);
+    if (missingFiles.length) {
+      setMessage("Please attach your CV, profile photo and motivation video before submitting.", "error");
+      goToStep(4);
+      return;
+    }
+
     const url = CONFIG.APPS_SCRIPT_WEB_APP_URL || "";
     if (!url || url.includes("PASTE_GOOGLE_APPS_SCRIPT")) {
-      setMessage("Backend not configured yet. Add the Google Apps Script Web App URL in js/config.js, then submit a test application.", "error");
+      setMessage("Submission is not available right now. Please contact office.meutm@gmail.com.", "error");
       return;
     }
 
     submitBtn.disabled = true;
-    submitBtn.innerHTML = '<i data-lucide="loader-circle"></i> Uploading dossier';
-    if (window.lucide) window.lucide.createIcons();
+    const originalSubmitText = submitBtn.textContent.trim();
+    submitBtn.textContent = "Submitting…";
     setMessage("Preparing files and sending the application. Keep this tab open.", "success");
 
     try {
@@ -448,21 +481,22 @@
 
       const result = JSON.parse(await response.text());
       if (!result.ok) throw new Error(result.error || "Submission failed.");
-      localStorage.removeItem(DRAFT_KEY);
-      document.getElementById("successId").textContent = result.application_id || "MEUTM27";
-      document.getElementById("successModal").hidden = false;
+      draftStorage.removeItem(DRAFT_KEY);
+      const successId = document.getElementById("successId");
+      if (successId) successId.textContent = result.application_id || "";
       setMessage("Application submitted successfully.", "success");
+      document.getElementById("successModal").showModal();
     } catch (error) {
-      setMessage(`Submission failed: ${error.message}. If this is a deployment issue, redeploy the Apps Script Web App as "Anyone" and confirm the URL in config.js.`, "error");
+      setMessage(`Submission failed: ${error.message}. Please try again or contact office.meutm@gmail.com.`, "error");
     } finally {
       submitBtn.disabled = false;
-      submitBtn.innerHTML = '<i data-lucide="send"></i> Submit application';
-      if (window.lucide) window.lucide.createIcons();
+      submitBtn.textContent = originalSubmitText || "Submit application";
     }
   }
 
   function fileToPayload(file) {
     return new Promise((resolve, reject) => {
+      if (!file) { resolve(null); return; }
       const reader = new FileReader();
       reader.onload = () => {
         const dataUrl = String(reader.result || "");
@@ -494,6 +528,28 @@
       .replace(/>/g, "&gt;")
       .replace(/"/g, "&quot;")
       .replace(/'/g, "&#039;");
+  }
+
+  const langToggleBtn = document.getElementById("langToggle");
+  if (langToggleBtn) {
+    const langNodes = Array.from(document.querySelectorAll("[data-ro]"));
+    langNodes.forEach((el) => { el.dataset.en = el.innerHTML; });
+    const titleNodes = Array.from(document.querySelectorAll("[data-title-ro]"));
+    titleNodes.forEach((el) => { el.dataset.titleEn = el.dataset.title; });
+    langToggleBtn.addEventListener("click", () => {
+      const ro = state.lang !== "ro";
+      state.lang = ro ? "ro" : "en";
+      langNodes.forEach((el) => { el.innerHTML = ro ? el.dataset.ro : el.dataset.en; });
+      titleNodes.forEach((el) => {
+        const previous = el.dataset.title;
+        el.dataset.title = ro ? el.dataset.titleRo : el.dataset.titleEn;
+        el.dataset.titleRo = previous;
+      });
+      document.documentElement.lang = ro ? "ro" : "en";
+      langToggleBtn.textContent = ro ? "EN" : "RO";
+      langToggleBtn.setAttribute("aria-label", ro ? "Switch language to English" : "Switch language to Romanian");
+      updateUI();
+    });
   }
 
   init();
